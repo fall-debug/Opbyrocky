@@ -1,0 +1,314 @@
+-- =====================================================================
+-- ROCKYLAB // SHADER & LIGHTING FX ENGINE (v1.0)
+-- Created by Casper (fall-debug) | #ROCKYLAB
+-- Presets: RTX Ultra, Golden Sunset, Cyberpunk Neon, Fullbright, Retro VHS
+-- =====================================================================
+
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+
+-- Bersihkan UI lama jika dieksekusi ulang
+local oldGui = CoreGui:FindFirstChild("RockyLabShaderFX") or LocalPlayer:WaitForChild("PlayerGui"):FindFirstChild("RockyLabShaderFX")
+if oldGui then oldGui:Destroy() end
+
+-- Simpan pengaturan awal server agar bisa di-reset
+local DefaultLighting = {
+    ClockTime = Lighting.ClockTime,
+    Brightness = Lighting.Brightness,
+    Ambient = Lighting.Ambient,
+    OutdoorAmbient = Lighting.OutdoorAmbient,
+    ColorShift_Top = Lighting.ColorShift_Top,
+    ColorShift_Bottom = Lighting.ColorShift_Bottom,
+    FogEnd = Lighting.FogEnd,
+    FogColor = Lighting.FogColor,
+    GlobalShadows = Lighting.GlobalShadows,
+    EnvironmentDiffuseScale = Lighting.EnvironmentDiffuseScale,
+    EnvironmentSpecularScale = Lighting.EnvironmentSpecularScale
+}
+
+-- Bersihkan efek lama milik RockyLab
+local function ClearCustomEffects()
+    for _, v in ipairs(Lighting:GetChildren()) do
+        if v.Name:match("^RockyFX_") then
+            v:Destroy()
+        end
+    end
+end
+
+local function GetOrCreateEffect(className, name)
+    local fullName = "RockyFX_" .. name
+    local eff = Lighting:FindFirstChild(fullName)
+    if not eff then
+        eff = Instance.new(className)
+        eff.Name = fullName
+        eff.Parent = Lighting
+    end
+    return eff
+end
+
+-- =====================================================================
+-- 1. PRESET SHADER ENGINE
+-- =====================================================================
+local function ApplyPreset(mode)
+    ClearCustomEffects()
+
+    if mode == "Default" then
+        for prop, val in pairs(DefaultLighting) do
+            pcall(function() Lighting[prop] = val end)
+        end
+
+    elseif mode == "RTX" then
+        Lighting.ClockTime = 16.5
+        Lighting.Brightness = 2.6
+        Lighting.GlobalShadows = true
+        Lighting.Ambient = Color3.fromRGB(45, 45, 55)
+        Lighting.OutdoorAmbient = Color3.fromRGB(115, 110, 120)
+        Lighting.ColorShift_Top = Color3.fromRGB(255, 235, 205)
+        Lighting.EnvironmentDiffuseScale = 1
+        Lighting.EnvironmentSpecularScale = 1
+        Lighting.FogEnd = 100000
+
+        local bloom = GetOrCreateEffect("BloomEffect", "Bloom")
+        bloom.Intensity = 0.45
+        bloom.Size = 28
+        bloom.Threshold = 1.1
+
+        local cc = GetOrCreateEffect("ColorCorrectionEffect", "CC")
+        cc.Brightness = 0.03
+        cc.Contrast = 0.18
+        cc.Saturation = 0.22
+        cc.TintColor = Color3.fromRGB(255, 248, 240)
+
+        local sun = GetOrCreateEffect("SunRaysEffect", "SunRays")
+        sun.Intensity = 0.18
+        sun.Spread = 0.7
+
+        local atmo = GetOrCreateEffect("Atmosphere", "Atmo")
+        atmo.Density = 0.28
+        atmo.Offset = 0.15
+        atmo.Color = Color3.fromRGB(210, 220, 240)
+        atmo.Decay = Color3.fromRGB(120, 130, 150)
+
+    elseif mode == "Sunset" then
+        Lighting.ClockTime = 18.1
+        Lighting.Brightness = 2.4
+        Lighting.GlobalShadows = true
+        Lighting.Ambient = Color3.fromRGB(70, 45, 40)
+        Lighting.OutdoorAmbient = Color3.fromRGB(150, 95, 70)
+        Lighting.ColorShift_Top = Color3.fromRGB(255, 165, 95)
+
+        local bloom = GetOrCreateEffect("BloomEffect", "Bloom")
+        bloom.Intensity = 0.6
+        bloom.Size = 32
+        bloom.Threshold = 0.95
+
+        local cc = GetOrCreateEffect("ColorCorrectionEffect", "CC")
+        cc.Brightness = 0.04
+        cc.Contrast = 0.22
+        cc.Saturation = 0.35
+        cc.TintColor = Color3.fromRGB(255, 215, 180)
+
+        local sun = GetOrCreateEffect("SunRaysEffect", "SunRays")
+        sun.Intensity = 0.25
+        sun.Spread = 0.85
+
+    elseif mode == "Cyberpunk" then
+        Lighting.ClockTime = 0.5
+        Lighting.Brightness = 1.8
+        Lighting.GlobalShadows = true
+        Lighting.Ambient = Color3.fromRGB(35, 20, 60)
+        Lighting.OutdoorAmbient = Color3.fromRGB(70, 40, 120)
+        Lighting.FogColor = Color3.fromRGB(30, 15, 55)
+        Lighting.FogEnd = 650
+
+        local bloom = GetOrCreateEffect("BloomEffect", "Bloom")
+        bloom.Intensity = 0.85
+        bloom.Size = 36
+        bloom.Threshold = 0.85
+
+        local cc = GetOrCreateEffect("ColorCorrectionEffect", "CC")
+        cc.Brightness = 0.02
+        cc.Contrast = 0.25
+        cc.Saturation = 0.45
+        cc.TintColor = Color3.fromRGB(220, 195, 255)
+
+    elseif mode == "Fullbright" then
+        Lighting.ClockTime = 14
+        Lighting.Brightness = 3
+        Lighting.GlobalShadows = false
+        Lighting.Ambient = Color3.fromRGB(220, 220, 220)
+        Lighting.OutdoorAmbient = Color3.fromRGB(220, 220, 220)
+        Lighting.FogEnd = 100000
+
+    elseif mode == "HorrorDark" then
+        Lighting.ClockTime = 0
+        Lighting.Brightness = 0.7
+        Lighting.GlobalShadows = true
+        Lighting.Ambient = Color3.fromRGB(15, 15, 18)
+        Lighting.OutdoorAmbient = Color3.fromRGB(25, 25, 30)
+        Lighting.FogColor = Color3.fromRGB(12, 12, 15)
+        Lighting.FogEnd = 180
+
+        local cc = GetOrCreateEffect("ColorCorrectionEffect", "CC")
+        cc.Brightness = -0.05
+        cc.Contrast = 0.3
+        cc.Saturation = -0.45
+        cc.TintColor = Color3.fromRGB(215, 225, 220)
+    end
+end
+
+-- =====================================================================
+-- 2. PEMBUATAN UI (#ROCKYLAB DARK-RED EDITION)
+-- =====================================================================
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "RockyLabShaderFX"
+ScreenGui.ResetOnSpawn = false
+pcall(function() ScreenGui.Parent = CoreGui end)
+if not ScreenGui.Parent then ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
+
+-- Tombol Floating Bulat (FX)
+local ToggleBtn = Instance.new("TextButton")
+ToggleBtn.Name = "ToggleShader"
+ToggleBtn.Size = UDim2.new(0, 48, 0, 48)
+ToggleBtn.Position = UDim2.new(0, 15, 0.65, -24)
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(16, 16, 18)
+ToggleBtn.Text = "FX"
+ToggleBtn.TextColor3 = Color3.fromRGB(235, 50, 50)
+ToggleBtn.Font = Enum.Font.GothamBlack
+ToggleBtn.TextSize = 15
+ToggleBtn.Parent = ScreenGui
+Instance.new("UICorner", ToggleBtn).CornerRadius = UDim.new(1, 0)
+local ToggleStroke = Instance.new("UIStroke", ToggleBtn)
+ToggleStroke.Color = Color3.fromRGB(235, 50, 50)
+ToggleStroke.Thickness = 2
+
+-- Main Frame
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 350, 0, 305)
+MainFrame.Position = UDim2.new(0.5, -175, 0.5, -152)
+MainFrame.BackgroundColor3 = Color3.fromRGB(16, 16, 18)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 8)
+local MainStroke = Instance.new("UIStroke", MainFrame)
+MainStroke.Color = Color3.fromRGB(210, 40, 40)
+MainStroke.Thickness = 1.5
+
+-- Top Bar
+local TopBar = Instance.new("Frame")
+TopBar.Size = UDim2.new(1, 0, 0, 34)
+TopBar.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+TopBar.BorderSizePixel = 0
+TopBar.Parent = MainFrame
+Instance.new("UICorner", TopBar).CornerRadius = UDim.new(0, 8)
+
+local StatusLED = Instance.new("Frame")
+StatusLED.Size = UDim2.new(0, 10, 0, 10)
+StatusLED.Position = UDim2.new(0, 12, 0.5, -5)
+StatusLED.BackgroundColor3 = Color3.fromRGB(40, 220, 90)
+StatusLED.Parent = TopBar
+Instance.new("UICorner", StatusLED).CornerRadius = UDim.new(1, 0)
+
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Size = UDim2.new(1, -75, 1, 0)
+TitleLabel.Position = UDim2.new(0, 28, 0, 0)
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Text = "ROCKYLAB // SHADER & FX v1.0"
+TitleLabel.TextColor3 = Color3.fromRGB(240, 240, 245)
+TitleLabel.Font = Enum.Font.Code
+TitleLabel.TextSize = 13
+TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+TitleLabel.Parent = TopBar
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 26, 0, 26)
+CloseBtn.Position = UDim2.new(1, -30, 0.5, -13)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(185, 35, 35)
+CloseBtn.Text = "X"
+CloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 12
+CloseBtn.Parent = TopBar
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 6)
+
+ToggleBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = not MainFrame.Visible
+end)
+CloseBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = false
+end)
+
+-- Container Daftar Kontrol
+local ListFrame = Instance.new("ScrollingFrame")
+ListFrame.Size = UDim2.new(1, -16, 1, -44)
+ListFrame.Position = UDim2.new(0, 8, 0, 38)
+ListFrame.BackgroundTransparency = 1
+ListFrame.BorderSizePixel = 0
+ListFrame.ScrollBarThickness = 3
+ListFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+ListFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
+ListFrame.Parent = MainFrame
+
+local ListLayout = Instance.new("UIListLayout", ListFrame)
+ListLayout.Padding = UDim.new(0, 6)
+
+local ActiveLabel = Instance.new("TextLabel")
+ActiveLabel.Size = UDim2.new(1, -4, 0, 24)
+ActiveLabel.BackgroundColor3 = Color3.fromRGB(24, 24, 30)
+ActiveLabel.Text = "Preset Aktif: Server Default"
+ActiveLabel.TextColor3 = Color3.fromRGB(185, 225, 185)
+ActiveLabel.Font = Enum.Font.Code
+ActiveLabel.TextSize = 11
+ActiveLabel.Parent = ListFrame
+Instance.new("UICorner", ActiveLabel).CornerRadius = UDim.new(0, 5)
+
+local function AddShaderBtn(labelText, presetKey, accentColor)
+    local Btn = Instance.new("TextButton")
+    Btn.Size = UDim2.new(1, -4, 0, 31)
+    Btn.BackgroundColor3 = accentColor or Color3.fromRGB(30, 30, 36)
+    Btn.Text = "  " .. labelText
+    Btn.TextColor3 = Color3.fromRGB(240, 240, 245)
+    Btn.Font = Enum.Font.GothamSemibold
+    Btn.TextSize = 11
+    Btn.TextXAlignment = Enum.TextXAlignment.Left
+    Btn.Parent = ListFrame
+    Instance.new("UICorner", Btn).CornerRadius = UDim.new(0, 5)
+
+    Btn.MouseButton1Click:Connect(function()
+        ApplyPreset(presetKey)
+        ActiveLabel.Text = "Preset Aktif: " .. labelText
+    end)
+    return Btn
+end
+
+AddShaderBtn("RTX Ultra Shader (SunRays + Bloom + Gloss)", "RTX")
+AddShaderBtn("Golden Sunset (Sore Sinematik Hangat)", "Sunset")
+AddShaderBtn("Cyberpunk Neon (Malam Ungu + Glow)", "Cyberpunk")
+AddShaderBtn("Fullbright X-Ray (Terang Tanpa Bayangan)", "Fullbright")
+AddShaderBtn("Gritty Horror / COLARP Dark Fog", "HorrorDark")
+
+-- Kontrol Tambahan: Ubah Jam & Motion Blur
+local TimeBtn = Instance.new("TextButton")
+TimeBtn.Size = UDim2.new(1, -4, 0, 30)
+TimeBtn.BackgroundColor3 = Color3.fromRGB(34, 34, 42)
+TimeBtn.Text = "  Ubah Waktu (+3 Jam) | Sekarang: " .. math.floor(Lighting.ClockTime) .. ":00"
+TimeBtn.TextColor3 = Color3.fromRGB(220, 220, 230)
+TimeBtn.Font = Enum.Font.GothamSemibold
+TimeBtn.TextSize = 11
+TimeBtn.TextXAlignment = Enum.TextXAlignment.Left
+TimeBtn.Parent = ListFrame
+Instance.new("UICorner", TimeBtn).CornerRadius = UDim.new(0, 5)
+
+TimeBtn.MouseButton1Click:Connect(function()
+    local nextTime = (Lighting.ClockTime + 3) % 24
+    Lighting.ClockTime = nextTime
+    TimeBtn.Text = "  Ubah Waktu (+3 Jam) | Sekarang: " .. math.floor(nextTime) .. ":00"
+end)
+
+AddShaderBtn("Reset ke Pencahayaan Awal Server", "Default", Color3.fromRGB(165, 35, 35))
