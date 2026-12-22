@@ -1,0 +1,303 @@
+-- =====================================================================
+-- ROCKYLAB // GOD MODE & SURVIVAL DEFENSE (v1.0)
+-- Created by Casper (fall-debug) | #ROCKYLAB
+-- Features: Client Health Lock, Anti-Damage/KillBrick, Anti-Ragdoll,
+--           Anti-Fling Shield, Anti-Void, Instant Safe Respawn
+-- =====================================================================
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+
+-- Bersihkan UI lama jika dieksekusi ulang
+local oldGui = CoreGui:FindFirstChild("RockyLabGodMode") or LocalPlayer:WaitForChild("PlayerGui"):FindFirstChild("RockyLabGodMode")
+if oldGui then oldGui:Destroy() end
+
+-- =====================================================================
+-- 1. STATE & KONFIGURASI GOD MODE
+-- =====================================================================
+local State = {
+    GodModeActive = true,
+    AntiKillBrick = true,
+    AntiRagdoll = true,
+    AntiFling = true,
+    AntiVoid = true,
+    LastSafeCFrame = nil
+}
+
+-- =====================================================================
+-- 2. PEMBUATAN UI (#ROCKYLAB DARK-RED EDITION)
+-- =====================================================================
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "RockyLabGodMode"
+ScreenGui.ResetOnSpawn = false
+pcall(function() ScreenGui.Parent = CoreGui end)
+if not ScreenGui.Parent then ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
+
+-- Tombol Floating Bulat (GM)
+local ToggleBtn = Instance.new("TextButton")
+ToggleBtn.Name = "ToggleGM"
+ToggleBtn.Size = UDim2.new(0, 48, 0, 48)
+ToggleBtn.Position = UDim2.new(0, 15, 0.35, -24)
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(16, 16, 18)
+ToggleBtn.Text = "GM"
+ToggleBtn.TextColor3 = Color3.fromRGB(235, 50, 50)
+ToggleBtn.Font = Enum.Font.GothamBlack
+ToggleBtn.TextSize = 15
+ToggleBtn.Parent = ScreenGui
+Instance.new("UICorner", ToggleBtn).CornerRadius = UDim.new(1, 0)
+local ToggleStroke = Instance.new("UIStroke", ToggleBtn)
+ToggleStroke.Color = Color3.fromRGB(235, 50, 50)
+ToggleStroke.Thickness = 2
+
+-- Main Frame Kompak
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 340, 0, 275)
+MainFrame.Position = UDim2.new(0.5, -170, 0.5, -137)
+MainFrame.BackgroundColor3 = Color3.fromRGB(16, 16, 18)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 8)
+local MainStroke = Instance.new("UIStroke", MainFrame)
+MainStroke.Color = Color3.fromRGB(210, 40, 40)
+MainStroke.Thickness = 1.5
+
+-- Header Bar
+local TopBar = Instance.new("Frame")
+TopBar.Size = UDim2.new(1, 0, 0, 34)
+TopBar.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+TopBar.BorderSizePixel = 0
+TopBar.Parent = MainFrame
+Instance.new("UICorner", TopBar).CornerRadius = UDim.new(0, 8)
+
+local StatusLED = Instance.new("Frame")
+StatusLED.Size = UDim2.new(0, 10, 0, 10)
+StatusLED.Position = UDim2.new(0, 12, 0.5, -5)
+StatusLED.BackgroundColor3 = Color3.fromRGB(40, 220, 90)
+StatusLED.Parent = TopBar
+Instance.new("UICorner", StatusLED).CornerRadius = UDim.new(1, 0)
+
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Size = UDim2.new(1, -75, 1, 0)
+TitleLabel.Position = UDim2.new(0, 28, 0, 0)
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Text = "ROCKYLAB // GOD MODE v1.0"
+TitleLabel.TextColor3 = Color3.fromRGB(240, 240, 245)
+TitleLabel.Font = Enum.Font.Code
+TitleLabel.TextSize = 13
+TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+TitleLabel.Parent = TopBar
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 26, 0, 26)
+CloseBtn.Position = UDim2.new(1, -30, 0.5, -13)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(185, 35, 35)
+CloseBtn.Text = "X"
+CloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 12
+CloseBtn.Parent = TopBar
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 6)
+
+ToggleBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = not MainFrame.Visible
+end)
+CloseBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = false
+end)
+
+-- Container Daftar Toggle
+local ListFrame = Instance.new("ScrollingFrame")
+ListFrame.Size = UDim2.new(1, -16, 1, -44)
+ListFrame.Position = UDim2.new(0, 8, 0, 38)
+ListFrame.BackgroundTransparency = 1
+ListFrame.BorderSizePixel = 0
+ListFrame.ScrollBarThickness = 3
+ListFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+ListFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
+ListFrame.Parent = MainFrame
+
+local ListLayout = Instance.new("UIListLayout", ListFrame)
+ListLayout.Padding = UDim.new(0, 6)
+
+local function AddToggle(text, defaultState, callback)
+    local active = defaultState
+    local Btn = Instance.new("TextButton")
+    Btn.Size = UDim2.new(1, -4, 0, 32)
+    Btn.BackgroundColor3 = Color3.fromRGB(28, 28, 34)
+    Btn.Text = ""
+    Btn.Parent = ListFrame
+    Instance.new("UICorner", Btn).CornerRadius = UDim.new(0, 5)
+
+    local Label = Instance.new("TextLabel")
+    Label.Size = UDim2.new(1, -55, 1, 0)
+    Label.Position = UDim2.new(0, 10, 0, 0)
+    Label.BackgroundTransparency = 1
+    Label.Text = text
+    Label.TextColor3 = Color3.fromRGB(235, 235, 240)
+    Label.Font = Enum.Font.GothamSemibold
+    Label.TextSize = 11
+    Label.TextXAlignment = Enum.TextXAlignment.Left
+    Label.Parent = Btn
+
+    local Ind = Instance.new("TextLabel")
+    Ind.Size = UDim2.new(0, 42, 0, 20)
+    Ind.Position = UDim2.new(1, -48, 0.5, -10)
+    Ind.BackgroundColor3 = active and Color3.fromRGB(35, 170, 80) or Color3.fromRGB(65, 65, 72)
+    Ind.Text = active and "ON" or "OFF"
+    Ind.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Ind.Font = Enum.Font.GothamBold
+    Ind.TextSize = 10
+    Ind.Parent = Btn
+    Instance.new("UICorner", Ind).CornerRadius = UDim.new(0, 4)
+
+    Btn.MouseButton1Click:Connect(function()
+        active = not active
+        Ind.BackgroundColor3 = active and Color3.fromRGB(35, 170, 80) or Color3.fromRGB(65, 65, 72)
+        Ind.Text = active and "ON" or "OFF"
+        callback(active)
+    end)
+    return Btn
+end
+
+local function AddButton(text, callback)
+    local Btn = Instance.new("TextButton")
+    Btn.Size = UDim2.new(1, -4, 0, 32)
+    Btn.BackgroundColor3 = Color3.fromRGB(165, 35, 35)
+    Btn.Text = text
+    Btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Btn.Font = Enum.Font.GothamBold
+    Btn.TextSize = 11
+    Btn.Parent = ListFrame
+    Instance.new("UICorner", Btn).CornerRadius = UDim.new(0, 5)
+    Btn.MouseButton1Click:Connect(callback)
+    return Btn
+end
+
+-- =====================================================================
+-- 3. PEMASANGAN OPSI MENU
+-- =====================================================================
+AddToggle("God Mode (Client Health & State Lock)", true, function(on)
+    State.GodModeActive = on
+    StatusLED.BackgroundColor3 = on and Color3.fromRGB(40, 220, 90) or Color3.fromRGB(220, 50, 50)
+end)
+
+AddToggle("Anti-KillBrick / Laser Touch Shield", true, function(on)
+    State.AntiKillBrick = on
+end)
+
+AddToggle("Anti-Ragdoll & Anti-Knockdown", true, function(on)
+    State.AntiRagdoll = on
+end)
+
+AddToggle("Anti-Fling (No Player Collision)", true, function(on)
+    State.AntiFling = on
+end)
+
+AddToggle("Anti-Void & Auto-Recover Position", true, function(on)
+    State.AntiVoid = on
+end)
+
+AddButton("Teleport Kembali ke Posisi Aman Terakhir", function()
+    local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if root and State.LastSafeCFrame then
+        root.AssemblyLinearVelocity = Vector3.zero
+        root.CFrame = State.LastSafeCFrame * CFrame.new(0, 3, 0)
+    end
+end)
+
+-- =====================================================================
+-- 4. LOGIKA PERLINDUNGAN GOD MODE
+-- =====================================================================
+local function SetupCharacterDefense(char)
+    local hum = char:WaitForChild("Humanoid", 10)
+    if not hum then return end
+
+    -- Cegah status Dead / Ragdoll di sisi klien
+    hum:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
+    hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+    hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+
+    hum.HealthChanged:Connect(function()
+        if State.GodModeActive and hum.Health < hum.MaxHealth then
+            hum.Health = hum.MaxHealth
+        end
+    end)
+end
+
+if LocalPlayer.Character then
+    task.spawn(SetupCharacterDefense, LocalPlayer.Character)
+end
+LocalPlayer.CharacterAdded:Connect(SetupCharacterDefense)
+
+RunService.Stepped:Connect(function()
+    local char = LocalPlayer.Character
+    if not char then return end
+
+    -- 1. Anti-KillBrick (Matikan CanTouch pada bagian tubuh sendiri terhadap part berbahaya)
+    if State.AntiKillBrick then
+        for _, part in ipairs(char:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanTouch = false
+            end
+        end
+    else
+        for _, part in ipairs(char:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanTouch = true
+            end
+        end
+    end
+
+    -- 2. Anti-Fling (Matikan tabrakan karakter pemain lain)
+    if State.AntiFling then
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= LocalPlayer and plr.Character then
+                for _, part in ipairs(plr.Character:GetDescendants()) do
+                    if part:IsA("BasePart") and part.CanCollide then
+                        part.CanCollide = false
+                    end
+                end
+            end
+        end
+    end
+end)
+
+RunService.Heartbeat:Connect(function()
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+    if root and hum then
+        -- 3. Kunci Darah Penuh & Hindari State Ragdoll
+        if State.GodModeActive then
+            if hum.MaxHealth < 100 then hum.MaxHealth = 100 end
+            if hum.Health < hum.MaxHealth then
+                hum.Health = hum.MaxHealth
+            end
+        end
+
+        if State.AntiRagdoll then
+            local st = hum:GetState()
+            if st == Enum.HumanoidStateType.Ragdoll or st == Enum.HumanoidStateType.FallingDown or st == Enum.HumanoidStateType.Physics then
+                hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+            end
+            hum.PlatformStand = false
+        end
+
+        -- 4. Anti-Void & Simpan Pijakan Aman
+        if State.AntiVoid then
+            if root.Position.Y > (workspace.FallenPartsDestroyHeight + 25) and hum.FloorMaterial ~= Enum.Material.Air then
+                State.LastSafeCFrame = root.CFrame
+            elseif root.Position.Y <= (workspace.FallenPartsDestroyHeight + 15) and State.LastSafeCFrame then
+                root.AssemblyLinearVelocity = Vector3.zero
+                root.CFrame = State.LastSafeCFrame * CFrame.new(0, 5, 0)
+            end
+        end
+    end
+end)
